@@ -1,0 +1,727 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LT Cool Engineering - Quotation & Invoice Generator</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Arimo (clean Arial alternative for official docs) -->
+    <link href="https://fonts.googleapis.com/css2?family=Arimo:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f1f5f9;
+        }
+        .doc-font {
+            font-family: 'Arimo', Arial, sans-serif;
+        }
+        
+        /* A4 Paper Preview Styling */
+        .a4-sheet {
+            width: 210mm;
+            min-height: 297mm;
+            background: white;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+            margin: 0 auto;
+            padding: 15mm 15mm;
+            color: #000;
+            position: relative;
+        }
+
+        /* Responsive scaling for mobile preview */
+        @media screen and (max-width: 820px) {
+            .preview-wrapper {
+                overflow-x: auto;
+                padding-bottom: 1rem;
+            }
+            .a4-sheet {
+                width: 210mm;
+                transform-origin: top left;
+            }
+        }
+
+        /* Print Media Query - Formats cleanly into a single A4 PDF/Print page */
+        @media print {
+            body {
+                background: white !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .preview-wrapper {
+                overflow: visible !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                display: block !important;
+            }
+            .a4-sheet {
+                box-shadow: none !important;
+                margin: 0 !important;
+                padding: 10mm 12mm !important;
+                width: 100% !important;
+                min-height: auto !important;
+            }
+            @page {
+                size: A4 portrait;
+                margin: 0;
+            }
+        }
+
+        /* Exact Table Borders matching the uploaded image */
+        .invoice-table {
+            width: 100%;
+            border-collapse: collapse;
+            border: 1.5px solid #000;
+        }
+        .invoice-table th {
+            background-color: #8c8c8c !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+            border: 1px solid #000;
+            padding: 5px 6px;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: #000;
+        }
+        .invoice-table td {
+            border-left: 1px solid #000;
+            border-right: 1px solid #000;
+            padding: 3px 6px;
+            font-size: 11.5px;
+            vertical-align: top;
+        }
+        .invoice-table tr.total-row td {
+            border-top: 1.5px solid #000;
+            border-bottom: 1.5px solid #000;
+            font-weight: 700;
+            padding: 5px 6px;
+        }
+        .doc-banner {
+            background-color: #8c8c8c !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased">
+
+    <!-- Top Navigation Bar (Hidden on Print) -->
+    <header class="no-print bg-slate-900 text-white sticky top-0 z-30 shadow-md">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+                <div class="bg-blue-600 p-2 rounded-lg">
+                    <i data-lucide="snowflake" class="w-5 h-5 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-base sm:text-lg leading-tight">LT COOL ENGINEERING</h1>
+                    <p class="text-xs text-slate-400">Quick Quotation & Invoice Builder</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-2">
+                <button onclick="clearAllItems()" class="px-3 py-2 text-xs sm:text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg border border-slate-700 transition flex items-center gap-1.5">
+                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Clear Items</span>
+                </button>
+                <button onclick="loadSampleData()" class="px-3 py-2 text-xs sm:text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg border border-slate-700 transition flex items-center gap-1.5">
+                    <i data-lucide="file-text" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Load Sample</span>
+                </button>
+                <button onclick="window.print()" class="px-4 py-2 text-xs sm:text-sm font-semibold bg-blue-600 hover:bg-blue-500 text-white rounded-lg shadow-sm transition flex items-center gap-1.5">
+                    <i data-lucide="printer" class="w-4 h-4"></i>
+                    <span>Print / Save PDF</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Grid -->
+    <main class="max-w-7xl mx-auto p-3 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- LEFT PANEL: Quick Entry Controls (Hidden on Print) -->
+        <section class="no-print lg:col-span-5 space-y-5">
+            
+            <!-- 1. Super Fast Item Entry Card -->
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="font-bold text-slate-800 flex items-center gap-2 text-base">
+                        <i data-lucide="plus-circle" class="w-5 h-5 text-blue-600"></i>
+                        Add Line Item
+                    </h2>
+                    <span class="text-xs font-medium px-2 py-0.5 bg-blue-50 text-blue-700 rounded-full">Type & Enter</span>
+                </div>
+
+                <form id="quickAddForm" onsubmit="handleAddItem(event)" class="space-y-3">
+                    <div class="grid grid-cols-12 gap-2.5">
+                        <div class="col-span-4">
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Item No. (Opt)</label>
+                            <input type="text" id="inputItemNo" placeholder="e.g. 1 or blank" 
+                                class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                        </div>
+                        <div class="col-span-4">
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Qty</label>
+                            <input type="text" id="inputQty" value="1" placeholder="1" 
+                                class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                        </div>
+                        <div class="col-span-4">
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Price (RM)</label>
+                            <input type="number" step="0.01" id="inputPrice" placeholder="0 = F.O.C" 
+                                class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Description</label>
+                        <textarea id="inputDesc" rows="2" required placeholder="e.g. UNIT NO 2-YORK150-FBAL&#10;to supply 1drum gas R22" 
+                            onkeydown="handleDescKeydown(event)"
+                            class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"></textarea>
+                        <p class="text-[11px] text-slate-400 mt-1">Tip: Leave Price empty for header lines, enter <b>0</b> for <b>F.O.C</b>, or press <b>Ctrl+Enter</b> to add quickly.</p>
+                    </div>
+
+                    <div class="flex items-center justify-between pt-1">
+                        <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                            <input type="checkbox" id="inputBold" class="w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500">
+                            <span class="text-xs font-medium text-slate-700">Bold / Header Text</span>
+                        </label>
+                        
+                        <button type="submit" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg shadow-sm transition flex items-center gap-1.5">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            Add to Document
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- 2. Current Items List (Editable & Reorderable) -->
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="font-bold text-slate-800 flex items-center gap-2 text-base">
+                        <i data-lucide="list" class="w-5 h-5 text-blue-600"></i>
+                        Items List (<span id="itemCount">0</span>)
+                    </h2>
+                    <div class="text-sm font-bold text-slate-900">
+                        Total: RM <span id="sidebarTotal">0.00</span>
+                    </div>
+                </div>
+
+                <div id="itemsListContainer" class="space-y-2 max-h-[340px] overflow-y-auto pr-1">
+                    <!-- Dynamic items injected here -->
+                </div>
+            </div>
+
+            <!-- 3. Document & Client Details (Collapsible Accordion) -->
+            <details class="bg-white rounded-xl shadow-sm border border-slate-200 group" open>
+                <summary class="p-4 sm:p-5 font-bold text-slate-800 flex items-center justify-between cursor-pointer select-none list-none">
+                    <span class="flex items-center gap-2 text-base">
+                        <i data-lucide="building-2" class="w-5 h-5 text-blue-600"></i>
+                        Client & Document Info
+                    </span>
+                    <i data-lucide="chevron-down" class="w-5 h-5 text-slate-400 group-open:rotate-180 transition-transform"></i>
+                </summary>
+                <div class="px-4 pb-5 sm:px-5 space-y-3 border-t border-slate-100 pt-3">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Document Type</label>
+                            <select id="docType" onchange="updateDocument()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-blue-500 outline-none">
+                                <option value="QUOTATION">QUOTATION</option>
+                                <option value="INVOICE">INVOICE</option>
+                                <option value="DELIVERY ORDER">DELIVERY ORDER</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Doc No.</label>
+                            <input type="text" id="docNo" value="LT2-0010" oninput="updateDocument()" 
+                                class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Date</label>
+                            <input type="text" id="docDate" value="8.10.2026" oninput="updateDocument()" 
+                                class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Validity / Terms</label>
+                            <input type="text" id="docValidity" value="" placeholder="e.g. 14 Days" oninput="updateDocument()" 
+                                class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Customer / Company Name</label>
+                        <input type="text" id="clientName" value="ARTRUM REAL ESTATE INVESTMENT" oninput="updateDocument()" 
+                            class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Customer Address</label>
+                        <textarea id="clientAddress" rows="2" oninput="updateDocument()" 
+                            class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">36-2 jalan 5/101c,off jalan kaskas
+jalan cheras 56100 kuala lumpur</textarea>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">ATTN To</label>
+                            <input type="text" id="clientAttn" value="MR.K.T.CHAN" oninput="updateDocument()" 
+                                class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Job Site</label>
+                            <input type="text" id="jobSite" value="LAZADA espress,puchong utama." oninput="updateDocument()" 
+                                class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                        </div>
+                    </div>
+                </div>
+            </details>
+
+        </section>
+
+        <!-- RIGHT PANEL: Live A4 Document Preview -->
+        <section class="lg:col-span-7">
+            <div class="no-print flex items-center justify-between mb-2 px-1">
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                    <i data-lucide="eye" class="w-4 h-4"></i> Live A4 Document Preview
+                </span>
+                <span class="text-xs text-slate-400">Matches official layout</span>
+            </div>
+
+            <div class="preview-wrapper">
+                <!-- A4 Sheet Container -->
+                <div class="a4-sheet doc-font" id="printableDocument">
+                    
+                    <!-- Company Header -->
+                    <div class="text-center mb-4">
+                        <h1 class="text-[20px] font-bold tracking-wide text-black leading-tight">LT COOL ENGINEERING (003752951-V)</h1>
+                        <p class="text-[11px] font-semibold text-black mt-0.5">NO.45 BLOCK 6,R/P SRI PULAU PINANG JALAN IKAN EMAS</p>
+                        <p class="text-[11px] font-semibold text-black">TAMAN IKAN EMAS, 56000 CHERAS KUALA LUMPUR</p>
+                        <p class="text-[11px] font-semibold text-black">TEL: 014-3335831 &nbsp;&nbsp; EMAIL:- alan958319@gmail.com</p>
+                    </div>
+
+                    <!-- Document Type Gray Banner & Metadata -->
+                    <div class="grid grid-cols-12 gap-4 items-start mb-3">
+                        <div class="col-span-7">
+                            <div class="doc-banner px-2 py-0.5 mb-1.5">
+                                <span id="prevDocType" class="text-[15px] font-bold tracking-wider text-black uppercase">QUOTATION</span>
+                            </div>
+                            <div class="text-[11px] leading-snug space-y-0.5">
+                                <p id="prevClientName" class="font-bold uppercase">ARTRUM REAL ESTATE INVESTMENT</p>
+                                <p id="prevClientAddress" class="whitespace-pre-line font-semibold">36-2 jalan 5/101c,off jalan kaskas
+jalan cheras 56100 kuala lumpur</p>
+                            </div>
+                        </div>
+
+                        <div class="col-span-5 pt-6 pl-4">
+                            <table class="w-full text-[11px]">
+                                <tr>
+                                    <td class="py-0.5 text-slate-800 w-20">No:</td>
+                                    <td id="prevDocNo" class="py-0.5 font-semibold">LT2-0010</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-0.5 text-slate-800">Date:</td>
+                                    <td id="prevDocDate" class="py-0.5 font-semibold">8.10.2026</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-0.5 text-slate-800">Page:</td>
+                                    <td class="py-0.5 font-semibold">1</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-0.5 text-slate-800">Validity:</td>
+                                    <td id="prevDocValidity" class="py-0.5 font-semibold"></td>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- ATTN & Job Site -->
+                    <div class="text-[11px] space-y-2 mb-1.5">
+                        <div>
+                            <span class="font-semibold">ATTN:</span><span id="prevClientAttn" class="font-semibold uppercase">MR.K.T.CHAN</span>
+                        </div>
+                        <div class="flex gap-4">
+                            <span class="font-bold">job site:</span>
+                            <span id="prevJobSite" class="font-semibold">LAZADA espress,puchong utama.</span>
+                        </div>
+                    </div>
+
+                    <!-- Main Line Items Table -->
+                    <table class="invoice-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 9%; text-align: center;">ITEM</th>
+                                <th style="width: 55%; text-align: center;">DESCRIPTION</th>
+                                <th style="width: 10%; text-align: center;">QTY</th>
+                                <th style="width: 13%; text-align: center;">UNIT<br>PRICE</th>
+                                <th style="width: 13%; text-align: center;">RM</th>
+                            </tr>
+                        </thead>
+                        <tbody id="prevTableBody">
+                            <!-- Rows injected dynamically -->
+                        </tbody>
+                        <tfoot>
+                            <tr class="total-row">
+                                <td></td>
+                                <td class="text-left font-bold text-[11.5px]">TOTAL PAYABLE</td>
+                                <td></td>
+                                <td></td>
+                                <td id="prevTotalPayable" class="text-right font-bold text-[11.5px]">9,640.00</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+
+                    <!-- Footer Notes & Signature Section -->
+                    <div class="mt-4 text-[11px]">
+                        <p class="font-semibold mb-4">NOTE:</p>
+                        
+                        <div class="grid grid-cols-12 gap-4 items-end mt-2">
+                            <div class="col-span-6 space-y-0.5">
+                                <p class="text-[10.5px]">ALL CHEQUE PAYABLE TO</p>
+                                <p class="font-bold text-[12px]">LT COOL ENGINEERING</p>
+                                <p class="font-bold text-[12px]">PBB-3246025101</p>
+                            </div>
+                            
+                            <div class="col-span-6 pl-4">
+                                <p class="font-bold text-[10px] leading-tight uppercase">I/WE HEREBY CONFIRMED AND AGREED WITH</p>
+                                <p id="prevConfirmText" class="font-bold text-[10px] leading-tight uppercase">THE ABOVE QUOTATION</p>
+                                <div class="border-b border-black mt-10 w-full"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-4 right-4 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-lg shadow-lg opacity-0 pointer-events-none transition-opacity duration-300 z-50">
+        Action completed
+    </div>
+
+    <script>
+        // Default items matching the uploaded image so you can start editing immediately
+        const defaultSampleItems = [
+            { id: 1, itemNo: '1', desc: 'UNIT NO 2-YORK150-FBAL', qty: '1', price: 0, isBold: false, isSpacer: false },
+            { id: 2, itemNo: '', desc: 'to supply labour to check leak with nitrogen', qty: '', price: null, isBold: false, isSpacer: false },
+            { id: 3, itemNo: '', desc: 'to supply 1drum gas R22', qty: '1', price: 400.00, isBold: false, isSpacer: false },
+            { id: 4, itemNo: '', desc: 'to supply firter drier 305', qty: '1', price: 180.00, isBold: false, isSpacer: true },
+            
+            { id: 5, itemNo: '2', desc: 'UNIT NO 5-YORK150-FBAL', qty: '', price: null, isBold: false, isSpacer: false },
+            { id: 6, itemNo: '', desc: 'to supply labour to install new condensor fan motor (15hp)', qty: '1', price: 1300.00, isBold: true, isSpacer: true },
+            
+            { id: 7, itemNo: '3', desc: 'UNIT NO 6- YORK150-FBAC', qty: '', price: null, isBold: false, isSpacer: false },
+            { id: 8, itemNo: '', desc: 'to supply & install new compressor(15hp)       ZR190kc', qty: '1', price: 7000.00, isBold: false, isSpacer: false },
+            { id: 9, itemNo: '', desc: 'welding work,flushing system,vaccum system..', qty: '', price: null, isBold: false, isSpacer: false },
+            { id: 10, itemNo: '', desc: 'to supply 1drum gas R22', qty: '1', price: 400.00, isBold: false, isSpacer: false },
+            { id: 11, itemNo: '', desc: 'firter drier 305', qty: '1', price: 180.00, isBold: false, isSpacer: true },
+            
+            { id: 12, itemNo: '4', desc: 'UNIT NO 9 YORK150-FBAC', qty: '1', price: 180.00, isBold: true, isSpacer: false },
+            { id: 13, itemNo: '', desc: 'to supply 1nos new firter drier 305', qty: '', price: null, isBold: true, isSpacer: false }
+        ];
+
+        // State management with LocalStorage persistence
+        let items = JSON.parse(localStorage.getItem('lt_cool_items')) || [...defaultSampleItems];
+
+        // Format number with commas and 2 decimals (e.g., 9,640.00)
+        function formatCurrency(num) {
+            if (num === null || num === undefined || isNaN(num)) return '';
+            if (Number(num) === 0) return 'F.O.C';
+            return Number(num).toLocaleString('en-US', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.remove('opacity-0');
+            setTimeout(() => toast.classList.add('opacity-0'), 2200);
+        }
+
+        // Save state
+        function saveState() {
+            localStorage.setItem('lt_cool_items', JSON.stringify(items));
+        }
+
+        // Handle Ctrl+Enter in Description textarea
+        function handleDescKeydown(e) {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                e.preventDefault();
+                document.getElementById('quickAddForm').requestSubmit();
+            }
+        }
+
+        // Add new item from quick form
+        function handleAddItem(e) {
+            e.preventDefault();
+            const itemNo = document.getElementById('inputItemNo').value.trim();
+            const qty = document.getElementById('inputQty').value.trim();
+            const priceRaw = document.getElementById('inputPrice').value.trim();
+            const desc = document.getElementById('inputDesc').value.trim();
+            const isBold = document.getElementById('inputBold').checked;
+
+            if (!desc) return;
+
+            // Parse price: blank = null (no price shown), 0 = F.O.C, >0 = numeric price
+            let price = null;
+            if (priceRaw !== '') {
+                price = parseFloat(priceRaw);
+            }
+
+            // Support pasting multiple lines at once if user wants
+            const newItem = {
+                id: Date.now(),
+                itemNo: itemNo,
+                desc: desc,
+                qty: price !== null && qty === '' ? '1' : qty,
+                price: price,
+                isBold: isBold,
+                isSpacer: false
+            };
+
+            items.push(newItem);
+            saveState();
+            renderAll();
+
+            // Reset inputs for rapid next entry
+            document.getElementById('inputItemNo').value = '';
+            document.getElementById('inputPrice').value = '';
+            document.getElementById('inputDesc').value = '';
+            document.getElementById('inputBold').checked = false;
+            document.getElementById('inputDesc').focus();
+            
+            showToast('Item added');
+        }
+
+        // Delete item
+        function deleteItem(id) {
+            items = items.filter(item => item.id !== id);
+            saveState();
+            renderAll();
+        }
+
+        // Move item up/down
+        function moveItem(index, direction) {
+            const targetIndex = index + direction;
+            if (targetIndex < 0 || targetIndex >= items.length) return;
+            const temp = items[index];
+            items[index] = items[targetIndex];
+            items[targetIndex] = temp;
+            saveState();
+            renderAll();
+        }
+
+        // Inline edit item fields
+        function updateItemField(id, field, value) {
+            const item = items.find(i => i.id === id);
+            if (!item) return;
+
+            if (field === 'price') {
+                item.price = value === '' ? null : parseFloat(value);
+            } else {
+                item[field] = value;
+            }
+            saveState();
+            renderDocumentPreview();
+            updateTotals();
+        }
+
+        function clearAllItems() {
+            items = [];
+            saveState();
+            renderAll();
+            showToast('All items cleared');
+        }
+
+        function loadSampleData() {
+            items = JSON.parse(JSON.stringify(defaultSampleItems));
+            saveState();
+            renderAll();
+            showToast('Sample quotation loaded');
+        }
+
+        // Update header & client fields in preview
+        function updateDocument() {
+            const docType = document.getElementById('docType').value;
+            document.getElementById('prevDocType').textContent = docType;
+            document.getElementById('prevConfirmText').textContent = `THE ABOVE ${docType}`;
+            
+            document.getElementById('prevDocNo').textContent = document.getElementById('docNo').value;
+            document.getElementById('prevDocDate').textContent = document.getElementById('docDate').value;
+            document.getElementById('prevDocValidity').textContent = document.getElementById('docValidity').value;
+            
+            document.getElementById('prevClientName').textContent = document.getElementById('clientName').value;
+            document.getElementById('prevClientAddress').textContent = document.getElementById('clientAddress').value;
+            document.getElementById('prevClientAttn').textContent = document.getElementById('clientAttn').value;
+            document.getElementById('prevJobSite').textContent = document.getElementById('jobSite').value;
+        }
+
+        // Calculate & display totals
+        function updateTotals() {
+            let total = 0;
+            items.forEach(item => {
+                if (item.price !== null && !isNaN(item.price)) {
+                    const qtyNum = parseFloat(item.qty);
+                    const multiplier = (!isNaN(qtyNum) && qtyNum > 0) ? qtyNum : 1;
+                    total += item.price * multiplier;
+                }
+            });
+
+            const formattedTotal = total.toLocaleString('en-US', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
+
+            document.getElementById('prevTotalPayable').textContent = formattedTotal;
+            document.getElementById('sidebarTotal').textContent = formattedTotal;
+            document.getElementById('itemCount').textContent = items.length;
+        }
+
+        // Render Sidebar Editable List
+        function renderSidebarList() {
+            const container = document.getElementById('itemsListContainer');
+            if (items.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-8 text-slate-400 text-xs border-2 border-dashed border-slate-200 rounded-lg">
+                        No items yet. Key in description & price above!
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = items.map((item, idx) => `
+                <div class="p-2.5 bg-slate-50 border border-slate-200 rounded-lg hover:border-blue-300 transition group">
+                    <div class="flex items-start gap-2">
+                        <input type="text" value="${item.itemNo || ''}" placeholder="#" 
+                            onchange="updateItemField(${item.id}, 'itemNo', this.value)"
+                            class="w-9 px-1.5 py-1 text-xs font-bold text-center bg-white border border-slate-300 rounded">
+                        
+                        <textarea rows="1" onchange="updateItemField(${item.id}, 'desc', this.value)"
+                            class="flex-1 px-2 py-1 text-xs bg-white border border-slate-300 rounded resize-y ${item.isBold ? 'font-bold' : ''}">${item.desc}</textarea>
+                        
+                        <input type="number" step="0.01" value="${item.price !== null ? item.price : ''}" placeholder="Price" 
+                            onchange="updateItemField(${item.id}, 'price', this.value)"
+                            class="w-20 px-2 py-1 text-xs text-right font-semibold bg-white border border-slate-300 rounded">
+                    </div>
+                    
+                    <div class="flex items-center justify-between mt-1.5 pt-1 border-t border-slate-200/60 text-[11px] text-slate-500">
+                        <div class="flex items-center gap-3">
+                            <label class="flex items-center gap-1">
+                                Qty:
+                                <input type="text" value="${item.qty || ''}" onchange="updateItemField(${item.id}, 'qty', this.value)"
+                                    class="w-10 px-1 py-0.5 text-center bg-white border border-slate-300 rounded text-[11px]">
+                            </label>
+                            <label class="flex items-center gap-1 cursor-pointer">
+                                <input type="checkbox" ${item.isBold ? 'checked' : ''} onchange="updateItemField(${item.id}, 'isBold', this.checked)">
+                                Bold
+                            </label>
+                            <label class="flex items-center gap-1 cursor-pointer">
+                                <input type="checkbox" ${item.isSpacer ? 'checked' : ''} onchange="updateItemField(${item.id}, 'isSpacer', this.checked)">
+                                Gap after
+                            </label>
+                        </div>
+                        
+                        <div class="flex items-center gap-1">
+                            <button onclick="moveItem(${idx}, -1)" title="Move Up" class="p-1 hover:bg-slate-200 rounded text-slate-600">
+                                <i data-lucide="arrow-up" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <button onclick="moveItem(${idx}, 1)" title="Move Down" class="p-1 hover:bg-slate-200 rounded text-slate-600">
+                                <i data-lucide="arrow-down" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <button onclick="deleteItem(${item.id})" title="Delete" class="p-1 hover:bg-red-100 rounded text-red-600">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+            
+            lucide.createIcons();
+        }
+
+        // Render A4 Document Table Rows
+        function renderDocumentPreview() {
+            const tbody = document.getElementById('prevTableBody');
+            let rowsHtml = '';
+
+            items.forEach(item => {
+                const qtyNum = parseFloat(item.qty);
+                const multiplier = (!isNaN(qtyNum) && qtyNum > 0) ? qtyNum : 1;
+                const lineTotal = (item.price !== null && !isNaN(item.price)) ? (item.price * multiplier) : null;
+                
+                // Show unit price only if qty > 1, otherwise keep clean like the sample
+                const unitPriceDisplay = (item.price !== null && item.price > 0 && multiplier > 1) 
+                    ? formatCurrency(item.price) 
+                    : '';
+
+                const totalDisplay = formatCurrency(lineTotal);
+                const textStyle = item.isBold ? 'font-bold underline decoration-1 underline-offset-2' : '';
+
+                rowsHtml += `
+                    <tr>
+                        <td class="text-center">${item.itemNo || ''}</td>
+                        <td class="whitespace-pre-wrap ${textStyle}">${item.desc}</td>
+                        <td class="text-center">${item.qty || ''}</td>
+                        <td class="text-right">${unitPriceDisplay}</td>
+                        <td class="text-right">${totalDisplay}</td>
+                    </tr>
+                `;
+
+                if (item.isSpacer) {
+                    rowsHtml += `
+                        <tr>
+                            <td class="h-4"></td>
+                            <td></td>
+                            <td></td>
+                            <td></td>
+                            <td></td>
+                        </tr>
+                    `;
+                }
+            });
+
+            // Add filler rows so the table maintains a clean full-page height like the original document
+            const minRows = 16;
+            const currentRowCount = items.length + items.filter(i => i.isSpacer).length;
+            const fillerCount = Math.max(2, minRows - currentRowCount);
+
+            for (let i = 0; i < fillerCount; i++) {
+                rowsHtml += `
+                    <tr>
+                        <td class="h-5"></td>
+                        <td></td>
+                        <td></td>
+                        <td></td>
+                        <td></td>
+                    </tr>
+                `;
+            }
+
+            tbody.innerHTML = rowsHtml;
+        }
+
+        function renderAll() {
+            renderSidebarList();
+            renderDocumentPreview();
+            updateTotals();
+            updateDocument();
+        }
+
+        // Initialize app on load
+        window.onload = function() {
+            lucide.createIcons();
+            renderAll();
+        };
+    </script>
+</body>
+</html>
+```
